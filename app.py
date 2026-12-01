@@ -1,111 +1,58 @@
+import numpy as np
 import streamlit as st
 import tensorflow as tf
-import numpy as np
-import cv2
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 import matplotlib.pyplot as plt
+from pathlib import Path
 
-# ---------------- PAGE CONFIG ----------------
-st.set_page_config(
-    page_title="Garbage Classification AI",
-    page_icon="♻️",
-    layout="centered"
-)
+st.set_page_config(page_title='Garbage Classification AI', page_icon='♻️', layout='centered')
+st.title('♻️ Garbage Classification AI')
+st.caption('Six-class image-classification demo using the committed Keras model.')
 
-# ---------------- CUSTOM CSS ----------------
-st.markdown("""
-<style>
-body {
-    background: linear-gradient(135deg, #e0f7fa, #ffffff);
-}
+MODEL_PATH = Path(__file__).resolve().parent / 'garbage_classifier.h5'
+CLASSES = ['Cardboard', 'Glass', 'Metal', 'Paper', 'Plastic', 'Trash']
 
-.main-card {
-    background: rgba(255, 255, 255, 0.9);
-    padding: 30px;
-    border-radius: 20px;
-    box-shadow: 0px 8px 25px rgba(0,0,0,0.12);
-}
-
-.title {
-    text-align: center;
-    font-size: 44px;
-    font-weight: 800;
-    color: #1b5e20;
-}
-
-.subtitle {
-    text-align: center;
-    font-size: 16px;
-    color: #555;
-    margin-bottom: 20px;
-}
-
-.upload-box {
-    border: 2px dashed #81c784;
-    padding: 20px;
-    border-radius: 15px;
-    text-align: center;
-    color: #2e7d32;
-    font-weight: 500;
-}
-
-.footer {
-    text-align: center;
-    font-size: 12px;
-    color: #777;
-    margin-top: 30px;
-}
-</style>
-""", unsafe_allow_html=True)
-
-# ---------------- LOAD MODEL ----------------
 @st.cache_resource
 def load_model():
-    return tf.keras.models.load_model("garbage_classifier.h5")
+    if not MODEL_PATH.is_file():
+        raise FileNotFoundError(f'Model file not found: {MODEL_PATH}')
+    return tf.keras.models.load_model(MODEL_PATH, compile=False)
 
-model = load_model()
+try:
+    model = load_model()
+except Exception as exc:
+    st.error(f'Unable to load model: {exc}')
+    st.stop()
 
-classes = ['Cardboard', 'Glass', 'Metal', 'Paper', 'Plastic', 'Trash']
+uploaded = st.file_uploader('Upload a JPG or PNG image', type=['jpg', 'jpeg', 'png'])
+if uploaded:
+    try:
+        image = Image.open(uploaded).convert('RGB')
+        st.image(image, caption='Uploaded image', use_container_width=True)
+    except (UnidentifiedImageError, OSError):
+        st.error('The uploaded file is not a valid image.')
+        st.stop()
 
-# ---------------- UI HEADER ----------------
-st.markdown('<div class="title">♻️ Garbage Classification AI</div>', unsafe_allow_html=True)
-st.markdown('<div class="subtitle">AI-powered waste classification using Deep Learning</div>', unsafe_allow_html=True)
-
-st.markdown('<div class="main-card">', unsafe_allow_html=True)
-
-# ---------------- FILE UPLOADER ----------------
-st.markdown('<div class="upload-box">📤 Upload a garbage image (JPG / PNG)</div>', unsafe_allow_html=True)
-uploaded_file = st.file_uploader("", type=["jpg", "jpeg", "png"])
-
-if uploaded_file is not None:
-    image = Image.open(uploaded_file)
-    st.image(image, caption="Uploaded Image", use_column_width=True)
-
-    img = np.array(image)
-    img = cv2.resize(img, (160, 160))
-    img = img / 255.0
-    img = np.reshape(img, (1, 160, 160, 3))
-
-    if st.button("🔍 Classify Garbage"):
-        prediction = model.predict(img)[0]
-        top3 = np.argsort(prediction)[-3:][::-1]
-
-        st.success("✅ Prediction Results")
-
-        # --------- BAR CHART ----------
-        fig, ax = plt.subplots()
-        labels = [classes[i] for i in top3]
-        values = [prediction[i] * 100 for i in top3]
-
-        ax.barh(labels, values)
-        ax.set_xlabel("Confidence (%)")
-        ax.set_xlim(0, 100)
-
-        for i, v in enumerate(values):
-            ax.text(v + 1, i, f"{v:.1f}%", va='center')
-
-        st.pyplot(fig)
-
-st.markdown('</div>', unsafe_allow_html=True)
-
-st.markdown('<div class="footer">Built with TensorFlow • MobileNet • Streamlit</div>', unsafe_allow_html=True)
+    if st.button('Classify image'):
+        resized = image.resize((160, 160))
+        batch = np.asarray(resized, dtype=np.float32) / 255.0
+        batch = np.expand_dims(batch, axis=0)
+        try:
+            probabilities = np.asarray(model.predict(batch, verbose=0)[0], dtype=float)
+            if probabilities.shape[0] != len(CLASSES):
+                st.error(f'Model returned {len(probabilities)} classes; expected {len(CLASSES)}. Check training class order.')
+                st.stop()
+            top = np.argsort(probabilities)[-3:][::-1]
+            st.subheader('Top predictions')
+            for index in top:
+                st.write(f'**{CLASSES[index]}** — {probabilities[index] * 100:.1f}%')
+            fig, ax = plt.subplots(figsize=(7, 3))
+            ax.barh([CLASSES[i] for i in top][::-1], [probabilities[i] * 100 for i in top][::-1])
+            ax.set_xlim(0, 100)
+            ax.set_xlabel('Model score (%)')
+            fig.tight_layout()
+            st.pyplot(fig)
+            plt.close(fig)
+            st.caption('Scores are model outputs, not calibrated probabilities. Check the object manually before sorting waste.')
+        except Exception as exc:
+            st.error(f'Prediction failed: {exc}')
