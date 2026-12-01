@@ -1,69 +1,51 @@
-# ♻️ Garbage Classification Using CNN
+# Waste Image Classification with MobileNetV2
 
-A Deep Learning project that classifies garbage images into different waste categories using a Convolutional Neural Network (CNN) and deploys the model through an interactive web application.
+A six-class computer-vision project that uses transfer learning with MobileNetV2 and exposes a saved Keras model through a Streamlit image-upload interface.
 
----
+## Classes
+Cardboard · Glass · Metal · Paper · Plastic · Trash
 
-## 📌 Project Overview
+## Inference workflow
+1. Load `garbage_classifier.h5`.
+2. Accept a JPG, JPEG or PNG image.
+3. Convert it to RGB, resize to 160 × 160 and scale pixel values to 0–1.
+4. Run model inference and display the three highest-scoring classes.
+5. Plot the top scores for easier comparison.
 
-Efficient waste segregation is essential for proper recycling and environmental sustainability.  
-This project uses **Deep Learning (CNN + Transfer Learning)** to automatically classify garbage images into the following categories:
+The displayed values are raw model scores, not calibrated probabilities.
 
-- 🟫 Cardboard  
-- 🟩 Glass  
-- ⚙️ Metal  
-- 📄 Paper  
-- 🧴 Plastic  
-- 🗑️ Trash  
-
-The trained model is deployed using **Streamlit**, allowing users to upload an image and get real-time predictions with confidence scores.
-
----
-
-## 🚀 Features
-
-- Image classification using **MobileNetV2 (Transfer Learning)**
-- High accuracy with low memory usage
-- Real-time prediction through a web interface
-- Top-3 prediction probabilities visualization
-- Clean and aesthetic UI
-- Beginner-friendly and scalable project structure
-
----
-
-## 🛠️ Tech Stack
-
-- **Programming Language:** Python  
-- **Deep Learning:** TensorFlow, Keras  
-- **Model Architecture:** CNN + MobileNetV2  
-- **Image Processing:** OpenCV, Pillow  
-- **Web Framework:** Streamlit  
-- **Visualization:** Matplotlib  
-- **Version Control:** Git & GitHub  
-
----
-
-## 📂 Project Structure
-
-
----
-
-## 📊 Dataset
-
-The dataset consists of real garbage images categorized into six classes.  
-Each class contains images with different lighting conditions, backgrounds, and object orientations.
-
-📌 **Dataset Source:**  
-Kaggle – Garbage Classification Dataset  
-https://www.kaggle.com/datasets/asdasdasdas/garbage-classification
-
-*(Dataset is not included in the repository due to size limitations.)*
-
----
-
-## ⚙️ Installation & Setup
-
-### 1️⃣ Clone the Repository
+## Run the app
 ```bash
-git clone https://github.com/sharau09/Garbage-Classification-CNN.git
-cd Garbage-Classification-CNN
+git clone https://github.com/sharau09/Garbage_-Classification_CNN.git
+cd Garbage_-Classification_CNN
+python -m venv .venv
+```
+Activate the environment, then:
+```bash
+pip install streamlit tensorflow pillow numpy matplotlib
+streamlit run app.py
+```
+
+## Retrain
+The training script expects a local `dataset/` directory with one folder per class. The dataset is not committed.
+
+```text
+dataset/
+├── Cardboard/
+├── Glass/
+├── Metal/
+├── Paper/
+├── Plastic/
+└── Trash/
+```
+
+Run `python train_model.py` to train a MobileNetV2 feature extractor with augmentation, a validation split and early stopping. Confirm the printed class-index mapping matches the order used in `app.py` before using a newly trained model.
+
+## Tech
+Python · TensorFlow / Keras · MobileNetV2 · Pillow · NumPy · Streamlit · Matplotlib
+
+## Limitations
+The training dataset is supplied by the user and is not included. The committed model's provenance and held-out evaluation metrics should be documented before making accuracy claims. Lighting, background and mixed materials can affect predictions. This is a portfolio demo, not an automated waste-sorting controller.
+
+## Author
+**Sharau Jagtap** · [GitHub](https://github.com/sharau09)
